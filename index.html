@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Note App</title>
+
+<!-- PWA設定 -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#06c755">
+
+<style>
+body {
+  margin:0;
+  font-family: sans-serif;
+  background:#f0f0f0;
+}
+
+.header {
+  background:#06c755;
+  color:white;
+  padding:10px;
+  font-size:18px;
+}
+
+.container {
+  padding:10px;
+}
+
+.item {
+  display:flex;
+  align-items:center;
+  background:white;
+  margin:5px 0;
+  padding:10px;
+  border-radius:10px;
+}
+
+.avatar {
+  width:40px;
+  height:40px;
+  border-radius:50%;
+  background:#ccc;
+  margin-right:10px;
+}
+
+.name {
+  font-weight:bold;
+}
+
+.sub {
+  font-size:12px;
+  color:gray;
+}
+
+input, button {
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+}
+
+button {
+  background:#06c755;
+  color:white;
+  border:none;
+  border-radius:5px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">Note App</div>
+
+<div class="container">
+
+<h3>アカウント作成 / ログイン</h3>
+
+<input id="name" placeholder="名前">
+<input id="userid" placeholder="ID（英数字）">
+<input type="file" id="avatar">
+
+<button onclick="register()">開始</button>
+
+<h3>グループ</h3>
+<div id="groups"></div>
+
+<h3>ノート</h3>
+<div id="notes"></div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js"></script>
+<script>
+
+const supabase = supabase.createClient(
+  "ここにURL",
+  "ここにKEY"
+);
+
+let currentUser = null;
+
+async function register(){
+  const name = document.getElementById("name").value;
+  const id = document.getElementById("userid").value;
+  const file = document.getElementById("avatar").files[0];
+
+  let avatarUrl = "";
+
+  if(file){
+    const { data } = await supabase.storage
+      .from("avatars")
+      .upload(id, file);
+
+    avatarUrl = data.path;
+  }
+
+  const { data } = await supabase
+    .from("profiles")
+    .upsert({
+      id: id,
+      user_name: name,
+      avatar_url: avatarUrl
+    })
+    .select();
+
+  currentUser = data[0];
+
+  loadAll();
+}
+
+function loadAll(){
+  loadGroups();
+  loadNotes();
+}
+
+async function loadGroups(){
+  const { data } = await supabase
+    .from("groups")
+    .select("*");
+
+  const el = document.getElementById("groups");
+  el.innerHTML = "";
+
+  data.forEach(g=>{
+    const div = document.createElement("div");
+    div.className = "item";
+
+    div.innerHTML = `
+      <div class="avatar"></div>
+      <div>
+        <div class="name">${g.name}</div>
+        <div class="sub">グループ</div>
+      </div>
+    `;
+
+    el.appendChild(div);
+  });
+}
+
+async function loadNotes(){
+  const { data } = await supabase
+    .from("notebooks")
+    .select("*");
+
+  const el = document.getElementById("notes");
+  el.innerHTML = "";
+
+  data.forEach(n=>{
+    const div = document.createElement("div");
+    div.className = "item";
+
+    div.innerHTML = `
+      <div class="avatar"></div>
+      <div>
+        <div class="name">${n.title}</div>
+        <div class="sub">ノート</div>
+      </div>
+    `;
+
+    el.appendChild(div);
+  });
+}
+
+</script>
+
+</body>
+  </html>
